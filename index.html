@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GLP-1 India Signal Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --border: #222222;
+    --border-bright: #333333;
+    --accent: #c8f542;
+    --accent-dim: rgba(200,245,66,0.12);
+    --accent-mid: rgba(200,245,66,0.4);
+    --text: #e8e8e8;
+    --text-dim: #666666;
+    --text-mid: #999999;
+    --red: #ff4d4d;
+    --blue: #4d9fff;
+    --orange: #ff9f4d;
+    --purple: #b04dff;
+    --green: #4dff9f;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'IBM Plex Sans',sans-serif; font-size:13px; line-height:1.6; min-height:100vh; }
+
+  /* HEADER */
+  .header { border-bottom:1px solid var(--border); padding:16px 24px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; background:var(--bg); z-index:100; }
+  .header-left { display:flex; align-items:baseline; gap:14px; }
+  .logo { font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:600; letter-spacing:0.15em; color:var(--accent); text-transform:uppercase; }
+  .event-badge { font-family:'IBM Plex Mono',monospace; font-size:10px; padding:3px 8px; background:var(--accent-dim); border:1px solid var(--accent-mid); color:var(--accent); letter-spacing:0.08em; }
+  .header-right { display:flex; align-items:center; gap:20px; }
+  .countdown-block { text-align:right; }
+  .countdown-label { font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--text-dim); letter-spacing:0.12em; text-transform:uppercase; }
+  .countdown-value { font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:600; color:var(--accent); }
+  .refresh-btn { font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.1em; padding:7px 14px; background:transparent; border:1px solid var(--border-bright); color:var(--text-mid); cursor:pointer; transition:all 0.15s; text-transform:uppercase; }
+  .refresh-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .refresh-btn.loading { color:var(--accent); border-color:var(--accent-mid); animation:pulse 0.8s ease infinite alternate; }
+  @keyframes pulse { from{opacity:0.5} to{opacity:1} }
+
+  /* TRENDING BANNER */
+  .trending-banner { background:var(--accent-dim); border-bottom:1px solid var(--accent-mid); padding:6px 24px; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--accent); letter-spacing:0.1em; display:flex; gap:14px; flex-wrap:wrap; }
+
+  /* TRENDS BAR */
+  .trends-bar { border-bottom:1px solid var(--border); background:var(--surface); display:flex; align-items:stretch; }
+  .trends-bar-label { display:flex; flex-direction:column; justify-content:center; padding:10px 18px 10px 24px; border-right:1px solid var(--border); flex-shrink:0; gap:3px; min-width:200px; }
+  .trends-bar-title { font-family:'IBM Plex Mono',monospace; font-size:9px; font-weight:600; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-dim); }
+  .trends-bar-sub { font-family:'IBM Plex Mono',monospace; font-size:8px; color:var(--text-dim); letter-spacing:0.06em; opacity:0.5; }
+  .trends-bar-def { font-family:'IBM Plex Sans',sans-serif; font-size:10px; color:var(--text-dim); line-height:1.4; opacity:0.7; margin-top:1px; }
+  .trends-widgets { display:flex; flex:1; overflow-x:auto; scrollbar-width:none; }
+  .trends-widgets::-webkit-scrollbar { display:none; }
+  .trends-term-block { display:flex; flex-direction:column; justify-content:center; border-right:1px solid var(--border); padding:8px 14px; min-width:150px; flex:1; gap:2px; }
+  .trends-term-block:last-child { border-right:none; }
+  .trends-term-header { display:flex; align-items:center; justify-content:space-between; }
+  .trends-term-name { font-family:'IBM Plex Mono',monospace; font-size:9px; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; }
+  .trends-open-link { font-family:'IBM Plex Mono',monospace; font-size:8px; color:var(--text-dim); text-decoration:none; transition:color 0.1s; }
+  .trends-open-link:hover { color:var(--accent); }
+  .trends-val-row { display:flex; align-items:baseline; gap:6px; }
+  .trends-current-val { font-family:'IBM Plex Mono',monospace; font-size:17px; font-weight:600; line-height:1; }
+  .trends-delta { font-family:'IBM Plex Mono',monospace; font-size:9px; letter-spacing:0.04em; }
+  .trends-canvas-wrap { height:36px; position:relative; }
+  .trends-canvas-wrap canvas { width:100%; height:36px; display:block; }
+
+  /* STATS BAR */
+  .stats-bar { display:flex; border-bottom:1px solid var(--border); background:var(--surface); }
+  .stat-item { flex:1; padding:9px 20px; border-right:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+  .stat-item:last-child { border-right:none; }
+  .stat-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+  .stat-label { font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--text-dim); letter-spacing:0.1em; text-transform:uppercase; white-space:nowrap; }
+  .stat-value { font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:600; margin-left:auto; }
+
+  /* MAIN */
+  .main { display:grid; grid-template-columns:1fr 1fr 1fr; height:calc(100vh - 165px); }
+  .panel { border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+  .panel:last-child { border-right:none; }
+  .panel-header { padding:11px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; background:var(--surface); }
+  .panel-title { font-family:'IBM Plex Mono',monospace; font-size:10px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; }
+  .source-tag { font-family:'IBM Plex Mono',monospace; font-size:9px; padding:2px 6px; letter-spacing:0.06em; }
+  .tag-pharma  { background:rgba(77,159,255,0.12); color:var(--blue);   border:1px solid rgba(77,159,255,0.3); }
+  .tag-reddit  { background:rgba(255,159,77,0.12); color:var(--orange); border:1px solid rgba(255,159,77,0.3); }
+  .tag-pharmacy{ background:rgba(77,255,159,0.12); color:var(--green);  border:1px solid rgba(77,255,159,0.3); }
+
+  .filter-row { padding:7px 18px; border-bottom:1px solid var(--border); display:flex; gap:5px; flex-wrap:wrap; background:var(--bg); flex-shrink:0; }
+  .filter-chip { font-family:'IBM Plex Mono',monospace; font-size:9px; padding:3px 8px; border:1px solid var(--border-bright); color:var(--text-dim); cursor:pointer; letter-spacing:0.06em; transition:all 0.1s; background:transparent; }
+  .filter-chip.active { border-color:var(--accent-mid); color:var(--accent); background:var(--accent-dim); }
+  .filter-chip:hover:not(.active) { border-color:var(--text-dim); color:var(--text-mid); }
+
+  .panel-body { overflow-y:auto; flex:1; scrollbar-width:thin; scrollbar-color:var(--border-bright) transparent; }
+  .panel-body::-webkit-scrollbar { width:4px; }
+  .panel-body::-webkit-scrollbar-thumb { background:var(--border-bright); border-radius:2px; }
+  .last-updated { font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--text-dim); padding:5px 18px; border-top:1px solid var(--border); background:var(--surface); flex-shrink:0; }
+
+  /* NEWS */
+  .news-item { padding:13px 18px; border-bottom:1px solid var(--border); cursor:pointer; transition:background 0.1s; text-decoration:none; display:block; color:inherit; }
+  .news-item:hover { background:var(--surface); }
+  .news-meta { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+  .news-source { font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--text-dim); letter-spacing:0.06em; text-transform:uppercase; }
+  .news-date { font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--text-dim); }
+  .news-cat { margin-left:auto; font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--accent); letter-spacing:0.06em; }
+  .news-title { font-size:12px; font-weight:500; line-height:1.45; margin-bottom:3px; }
+  .news-snippet { font-size:11px; color:var(--text-mid); line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+
+  /* REDDIT */
+  .reddit-item { padding:13px 18px; border-bottom:1px solid var(--border); text-decoration:none; display:block; color:inherit; transition:background 0.1s; }
+  .reddit-item:hover { background:var(--surface); }
+  .reddit-meta { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+  .subreddit-tag { font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--orange); letter-spacing:0.06em; }
+  .reddit-score { font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--text-dim); margin-left:auto; }
+  .reddit-summary {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--orange);
+    background: rgba(255,159,77,0.08);
+    border: 1px solid rgba(255,159,77,0.2);
+    padding: 2px 7px;
+    display: inline-block;
+    margin-bottom: 5px;
+  }
+  .reddit-summary.loading { color: var(--text-dim); background: transparent; border-color: var(--border); animation: pulse 1s ease infinite alternate; }
+  .reddit-title { font-size:12px; font-weight:500; line-height:1.45; margin-bottom:3px; }
+  .reddit-snippet { font-size:11px; color:var(--text-mid); line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+
+  /* SKU */
+  .sku-item { padding:13px 18px; border-bottom:1px solid var(--border); }
+  .sku-header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:7px; }
+  .sku-name { font-size:12px; font-weight:500; line-height:1.4; }
+  .sku-brand { font-family:'IBM Plex Mono',monospace; font-size:9px; color:var(--text-dim); letter-spacing:0.06em; text-transform:uppercase; margin-top:2px; }
+  .sku-status { font-family:'IBM Plex Mono',monospace; font-size:9px; padding:3px 7px; flex-shrink:0; }
+  .status-live  { background:rgba(77,255,159,0.1); color:var(--green);  border:1px solid rgba(77,255,159,0.3); }
+  .status-check { background:rgba(200,245,66,0.1); color:var(--accent); border:1px solid var(--accent-mid); }
+  .status-soon  { background:rgba(176,77,255,0.1); color:var(--purple); border:1px solid rgba(176,77,255,0.3); }
+  .sku-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:7px; }
+  .sku-field { display:flex; flex-direction:column; gap:1px; }
+  .sku-field-label { font-family:'IBM Plex Mono',monospace; font-size:8px; color:var(--text-dim); letter-spacing:0.1em; text-transform:uppercase; }
+  .sku-field-val { font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text-mid); }
+  .sku-sources { display:flex; gap:5px; flex-wrap:wrap; }
+  .sku-platform { font-family:'IBM Plex Mono',monospace; font-size:9px; padding:2px 7px; background:rgba(255,255,255,0.03); border:1px solid var(--border-bright); color:var(--text-dim); cursor:pointer; text-decoration:none; transition:all 0.1s; }
+  .sku-platform:hover { color:var(--text); border-color:var(--text-mid); }
+
+  /* LOADING */
+  .loading-state { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 20px; gap:10px; }
+  .loading-bar { width:120px; height:1px; background:var(--border); position:relative; overflow:hidden; }
+  .loading-bar::after { content:''; position:absolute; left:-40px; top:0; width:40px; height:100%; background:var(--accent); animation:slide 1s linear infinite; }
+  @keyframes slide { from{left:-40px} to{left:120px} }
+  .loading-text { font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-dim); letter-spacing:0.1em; }
+  .empty-state { padding:30px 18px; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-dim); text-align:center; letter-spacing:0.06em; line-height:2; }
+  .kw { color:var(--accent); font-weight:500; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <span class="logo">GLP-1 / IN</span>
+    <span class="event-badge">PATENT CLIFF · MAR 20 2026</span>
+  </div>
+  <div class="header-right">
+    <div class="countdown-block">
+      <div class="countdown-label">Patent Expires In</div>
+      <div class="countdown-value" id="countdown">—</div>
+    </div>
+    <button class="refresh-btn" id="refresh-btn" onclick="refreshAll()">↻ Refresh</button>
+  </div>
+</div>
+
+<div id="trending-banner-slot"></div>
+
+<div class="trends-bar">
+  <div class="trends-bar-label">
+    <span class="trends-bar-title">Signal Momentum</span>
+    <span class="trends-bar-sub">NEWS + REDDIT · LIVE</span>
+    <span class="trends-bar-def">Total mentions across fetched sources.<br>Bar = 7-day Reddit volume. #n · #r = news vs reddit split.</span>
+  </div>
+  <div class="trends-widgets" id="trends-widgets"></div>
+</div>
+
+<div class="stats-bar">
+  <div class="stat-item"><span class="stat-dot" style="background:var(--blue)"></span><span class="stat-label">Pharma News</span><span class="stat-value" id="stat-news" style="color:var(--blue)">—</span></div>
+  <div class="stat-item"><span class="stat-dot" style="background:var(--orange)"></span><span class="stat-label">Reddit Posts</span><span class="stat-value" id="stat-reddit" style="color:var(--orange)">—</span></div>
+  <div class="stat-item"><span class="stat-dot" style="background:var(--green)"></span><span class="stat-label">SKUs Tracked</span><span class="stat-value" id="stat-skus" style="color:var(--green)">—</span></div>
+  <div class="stat-item"><span class="stat-dot" style="background:var(--accent)"></span><span class="stat-label">Post-Expiry</span><span class="stat-value" id="stat-live" style="color:var(--accent)">—</span></div>
+</div>
+
+<div class="main">
+
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title" style="color:var(--blue)">Pharma News</span>
+      <span class="source-tag tag-pharma">RSS FEEDS</span>
+    </div>
+    <div class="filter-row" id="news-filters">
+      <button class="filter-chip active" data-filter="all"        onclick="filterNews('all')">ALL</button>
+      <button class="filter-chip"        data-filter="launch"     onclick="filterNews('launch')">LAUNCH</button>
+      <button class="filter-chip"        data-filter="pricing"    onclick="filterNews('pricing')">PRICING</button>
+      <button class="filter-chip"        data-filter="regulatory" onclick="filterNews('regulatory')">REGULATORY</button>
+      <button class="filter-chip"        data-filter="patent"     onclick="filterNews('patent')">PATENT</button>
+    </div>
+    <div class="panel-body" id="news-panel"><div class="loading-state"><div class="loading-bar"></div><div class="loading-text">FETCHING FEEDS...</div></div></div>
+    <div class="last-updated" id="news-updated">—</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title" style="color:var(--orange)">Reddit Signals</span>
+      <span class="source-tag tag-reddit">INDIA SUBREDDITS</span>
+    </div>
+    <div class="filter-row" id="reddit-filters">
+      <button class="filter-chip active" data-filter="all"          onclick="filterReddit('all')">ALL</button>
+      <button class="filter-chip"        data-filter="experience"   onclick="filterReddit('experience')">EXPERIENCE</button>
+      <button class="filter-chip"        data-filter="price"        onclick="filterReddit('price')">PRICE</button>
+      <button class="filter-chip"        data-filter="availability" onclick="filterReddit('availability')">AVAILABILITY</button>
+    </div>
+    <div class="panel-body" id="reddit-panel"><div class="loading-state"><div class="loading-bar"></div><div class="loading-text">FETCHING REDDIT...</div></div></div>
+    <div class="last-updated" id="reddit-updated">—</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title" style="color:var(--green)">Pharmacy SKU Tracker</span>
+      <span class="source-tag tag-pharmacy">1MG · PHARMEASY · APOLLO</span>
+    </div>
+    <div class="filter-row" id="sku-filters">
+      <button class="filter-chip active" data-filter="all"   onclick="filterSKU('all')">ALL</button>
+      <button class="filter-chip"        data-filter="new"   onclick="filterSKU('new')">POST-EXPIRY</button>
+      <button class="filter-chip"        data-filter="check" onclick="filterSKU('check')">CHECK NOW</button>
+    </div>
+    <div class="panel-body" id="sku-panel"><div class="loading-state"><div class="loading-bar"></div><div class="loading-text">LOADING SKUs...</div></div></div>
+    <div class="last-updated" id="sku-updated">—</div>
+  </div>
+
+</div>
+
+<script>
+const PATENT_DATE = new Date('2026-03-20T00:00:00+05:30');
+
+const KEYWORDS = ['semaglutide','glp-1','glp1','ozempic','wegovy','rybelsus','obesity','weight loss','anti-obesity','glucagon','lupin','sun pharma','dr reddy','mankind pharma','cipla','zydus','ajanta','eris'];
+
+// Google News RSS search queries — reliable, no auth, India-geo filtered
+// Each query targets a different angle of the GLP-1 story
+const RSS_SOURCES = [
+  { name:'Google News', url:'https://news.google.com/rss/search?q=semaglutide+india&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name:'Google News', url:'https://news.google.com/rss/search?q=ozempic+wegovy+india+generic&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name:'Google News', url:'https://news.google.com/rss/search?q=GLP-1+india+pharma+launch&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name:'Google News', url:'https://news.google.com/rss/search?q=semaglutide+patent+india+2026&hl=en-IN&gl=IN&ceid=IN:en' },
+  { name:'Google News', url:'https://news.google.com/rss/search?q=obesity+drug+india+pharma&hl=en-IN&gl=IN&ceid=IN:en' },
+];
+
+// Source name extraction: Google News items carry the publisher in the title as " - Publisher"
+function extractSource(item) {
+  const title = item.title || '';
+  const match = title.match(/ - ([^-]+)$/);
+  if (match) return match[1].trim();
+  return item.source?.name || 'News';
+}
+
+function cleanTitle(title) {
+  // Remove " - Publisher Name" suffix that Google News appends
+  return (title || '').replace(/ - [^-]+$/, '').trim();
+}
+
+const SKU_WATCHLIST = [
+  { brand:'Novo Nordisk',    name:'Wegovy (Semaglutide)',   mol:'Semaglutide', form:'Injectable',    innovator:true,  platforms:{'1mg':'https://www.1mg.com/search/all?name=wegovy','PharmEasy':'https://pharmeasy.in/search/all?name=wegovy','Apollo':'https://www.apollopharmacy.in/search-medicines/wegovy'}},
+  { brand:'Novo Nordisk',    name:'Rybelsus (Semaglutide)', mol:'Semaglutide', form:'Oral Tablet',   innovator:true,  platforms:{'1mg':'https://www.1mg.com/search/all?name=rybelsus','PharmEasy':'https://pharmeasy.in/search/all?name=rybelsus'}},
+  { brand:"Dr. Reddy's",     name:"Semaglutide (DRL)",      mol:'Semaglutide', form:'Injectable',    innovator:false, platforms:{'1mg':'https://www.1mg.com/search/all?name=semaglutide+dr+reddy','PharmEasy':'https://pharmeasy.in/search/all?name=semaglutide'}},
+  { brand:'Sun Pharma',      name:'Semaglutide (Sun)',       mol:'Semaglutide', form:'Injectable',    innovator:false, platforms:{'1mg':'https://www.1mg.com/search/all?name=semaglutide+sun','PharmEasy':'https://pharmeasy.in/search/all?name=semaglutide+sun'}},
+  { brand:'Mankind Pharma',  name:'Semaglutide (Mankind)',   mol:'Semaglutide', form:'Injectable',    innovator:false, platforms:{'1mg':'https://www.1mg.com/search/all?name=semaglutide+mankind','PharmEasy':'https://pharmeasy.in/search/all?name=semaglutide+mankind'}},
+  { brand:'Cipla',           name:'Semaglutide (Cipla)',     mol:'Semaglutide', form:'Injectable/Oral',innovator:false, platforms:{'1mg':'https://www.1mg.com/search/all?name=semaglutide+cipla','PharmEasy':'https://pharmeasy.in/search/all?name=semaglutide+cipla'}},
+  { brand:'Lupin',           name:'Semaglutide (Lupin)',     mol:'Semaglutide', form:'Injectable',    innovator:false, platforms:{'1mg':'https://www.1mg.com/search/all?name=semaglutide+lupin','PharmEasy':'https://pharmeasy.in/search/all?name=semaglutide+lupin'}},
+  { brand:'Zydus',           name:'Semaglutide (Zydus)',     mol:'Semaglutide', form:'Injectable',    innovator:false, platforms:{'1mg':'https://www.1mg.com/search/all?name=semaglutide+zydus','PharmEasy':'https://pharmeasy.in/search/all?name=semaglutide+zydus'}},
+  { brand:'Ajanta Pharma',   name:'Semaglutide (Ajanta)',    mol:'Semaglutide', form:'Injectable',    innovator:false, platforms:{'1mg':'https://www.1mg.com/search/all?name=semaglutide+ajanta','PharmEasy':'https://pharmeasy.in/search/all?name=semaglutide+ajanta'}},
+  { brand:'Eris Lifesciences',name:'Semaglutide (Eris)',     mol:'Semaglutide', form:'Oral',          innovator:false, platforms:{'1mg':'https://www.1mg.com/search/all?name=semaglutide+eris','PharmEasy':'https://pharmeasy.in/search/all?name=semaglutide+eris'}},
+];
+
+const CAT_KW = {
+  launch:      ['launch','entry','available','roll out','day 1','day one','introduce'],
+  pricing:     ['price','pricing','cost','afford','cheaper','discount','erosion','crore','rupee','₹'],
+  regulatory:  ['cdsco','dcgi','approval','approved','regulator','sec','filing','nod'],
+  patent:      ['patent','expiry','expires','generic','off-patent','exclusivity'],
+  experience:  ['experience','tried','using','side effect','worked','result','dose','inject','lost weight'],
+  price:       ['price','cost','afford','rupee','₹','cheap','expensive','how much'],
+  availability:['available','where to buy','stock','pharmacy','order','get it'],
+};
+
+let allNews=[], allReddit=[], newsFilter='all', redditFilter='all', skuFilter='all';
+
+function isRelevant(t){ return KEYWORDS.some(k=>(t||'').toLowerCase().includes(k)); }
+function highlight(t){ if(!t)return''; let r=t; ['semaglutide','glp-1','glp1','ozempic','wegovy','rybelsus','obesity','generic'].forEach(k=>{r=r.replace(new RegExp(`(${k})`,'gi'),'<span class="kw">$1</span>');}); return r; }
+function categorize(t){ const s=(t||'').toLowerCase(); return ['launch','pricing','regulatory','patent'].filter(c=>CAT_KW[c].some(k=>s.includes(k))); }
+function relTime(d){ const dt=new Date(d); if(isNaN(dt))return'—'; const s=(Date.now()-dt)/1000; if(s<3600)return`${Math.floor(s/60)}m ago`; if(s<86400)return`${Math.floor(s/3600)}h ago`; if(s<604800)return`${Math.floor(s/86400)}d ago`; return dt.toLocaleDateString('en-IN',{day:'numeric',month:'short'}); }
+function corsProxy(u){ return`https://api.allorigins.win/get?url=${encodeURIComponent(u)}`; }
+function rssProxy(u){ return`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(u)}`; }
+function ts(){ return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); }
+
+// COUNTDOWN
+function updateCountdown(){
+  const diff=PATENT_DATE-new Date(), el=document.getElementById('countdown');
+  if(diff<=0){el.textContent='EXPIRED';el.style.color='var(--red)';}
+  else{const d=Math.floor(diff/86400000),h=Math.floor((diff%86400000)/3600000),m=Math.floor((diff%3600000)/60000);el.textContent=`${d}d ${h}h ${m}m`;}
+}
+setInterval(updateCountdown,30000); updateCountdown();
+
+// NEWS
+// Parse raw RSS/Atom XML into item objects
+function parseXML(xml) {
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'text/xml');
+    const nodes = [...doc.querySelectorAll('item, entry')];
+    return nodes.map(node => {
+      const get = tag => node.querySelector(tag)?.textContent?.trim() || '';
+      const getAttr = (tag, attr) => node.querySelector(tag)?.getAttribute(attr) || '';
+      const title = get('title');
+      const link = get('link') || getAttr('link', 'href') || get('guid');
+      const desc = get('description') || get('summary') || get('content');
+      const date = get('pubDate') || get('published') || get('updated');
+      return { title, link, description: desc, pubDate: date };
+    }).filter(i => i.title);
+  } catch(e) { return []; }
+}
+
+async function fetchWithProxy(url, proxyFn) {
+  const res = await fetch(proxyFn(url));
+  return res;
+}
+
+async function fetchNewsSource(src){
+  // Strategy 1: rss2json (no count param)
+  try {
+    const res = await fetch(rssProxy(src.url));
+    const data = await res.json();
+    if (data.status === 'ok' && data.items?.length > 0) {
+      return data.items
+        .filter(i => isRelevant((i.title||'')+(i.description||'')))
+        .map(i => ({
+          source: extractSource(i),
+          title: cleanTitle(i.title||''),
+          snippet: (i.description||'').replace(/<[^>]*>/g,'').substring(0,200),
+          url: i.link||i.url||'#',
+          date: i.pubDate||i.published||'',
+          cats: categorize((i.title||'')+(i.description||''))
+        }));
+    }
+  } catch(e) {}
+
+  // Strategy 2: allorigins /raw — returns XML directly
+  try {
+    const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(src.url)}`);
+    const xml = await res.text();
+    if (xml && xml.length > 200) {
+      const items = parseXML(xml);
+      if (items.length > 0) {
+        return items
+          .filter(i => isRelevant((i.title||'')+(i.description||'')))
+          .map(i => ({
+            source: extractSource(i),
+            title: cleanTitle(i.title||''),
+            snippet: (i.description||'').replace(/<[^>]*>/g,'').substring(0,200),
+            url: i.link||'#',
+            date: i.pubDate||'',
+            cats: categorize((i.title||'')+(i.description||''))
+          }));
+      }
+    }
+  } catch(e) {}
+
+  // Strategy 3: corsproxy.io
+  try {
+    const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(src.url)}`);
+    const xml = await res.text();
+    if (xml && xml.length > 200) {
+      const items = parseXML(xml);
+      if (items.length > 0) {
+        return items
+          .filter(i => isRelevant((i.title||'')+(i.description||'')))
+          .map(i => ({
+            source: extractSource(i),
+            title: cleanTitle(i.title||''),
+            snippet: (i.description||'').replace(/<[^>]*>/g,'').substring(0,200),
+            url: i.link||'#',
+            date: i.pubDate||'',
+            cats: categorize((i.title||'')+(i.description||''))
+          }));
+      }
+    }
+  } catch(e) {}
+
+  return [];
+}
+
+async function fetchAllNews(){
+  document.getElementById('news-panel').innerHTML=`<div class="loading-state"><div class="loading-bar"></div><div class="loading-text">FETCHING FEEDS...</div></div>`;
+  const results=await Promise.all(RSS_SOURCES.map(fetchNewsSource));
+  allNews=results.flat().sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const seen=new Set(); allNews=allNews.filter(i=>{const k=i.title.toLowerCase().slice(0,40);if(seen.has(k))return false;seen.add(k);return true;});
+  document.getElementById('stat-news').textContent=allNews.length;
+  document.getElementById('news-updated').textContent=`↑ ${ts()}`;
+  renderNews();
+}
+
+function renderNews(){
+  const panel=document.getElementById('news-panel');
+  const items=newsFilter==='all'?allNews:allNews.filter(i=>i.cats.includes(newsFilter));
+  if(!items.length){panel.innerHTML=`<div class="empty-state">NO ITEMS FOR THIS FILTER</div>`;return;}
+  panel.innerHTML=items.map(i=>`<a class="news-item" href="${i.url}" target="_blank" rel="noopener"><div class="news-meta"><span class="news-source">${i.source}</span><span class="news-date">${relTime(i.date)}</span>${i.cats.length?`<span class="news-cat">${i.cats[0].toUpperCase()}</span>`:''}</div><div class="news-title">${highlight(i.title)}</div>${i.snippet?`<div class="news-snippet">${i.snippet}</div>`:''}</a>`).join('');
+}
+
+function filterNews(f){ newsFilter=f; document.querySelectorAll('#news-filters .filter-chip').forEach(c=>c.classList.toggle('active',c.dataset.filter===f)); renderNews(); }
+
+// REDDIT
+async function fetchReddit(){
+  document.getElementById('reddit-panel').innerHTML=`<div class="loading-state"><div class="loading-bar"></div><div class="loading-text">FETCHING REDDIT...</div></div>`;
+  const subs=['india','diabetes_t2','loseit','diabetes','IndiaSpeaks','IndiaInvestments','bangalore','mumbai'];
+  const q=encodeURIComponent('semaglutide OR ozempic OR wegovy OR "GLP-1" OR "weight loss injection"');
+  const results=[];
+  for(const sub of subs){
+    try{
+      const res=await fetch(`https://www.reddit.com/r/${sub}/search.json?q=${q}&restrict_sr=1&sort=new&limit=25&t=month`,{headers:{'Accept':'application/json'}});
+      const data=await res.json();
+      (data?.data?.children||[]).map(c=>c.data).filter(p=>isRelevant(p.title+(p.selftext||''))).forEach(p=>results.push({
+        sub:'r/'+sub, title:p.title, snippet:(p.selftext||'').substring(0,200).trim(),
+        url:'https://reddit.com'+p.permalink, score:p.score, comments:p.num_comments,
+        date:new Date(p.created_utc*1000).toISOString(), cats:categorize(p.title+(p.selftext||''))
+      }));
+    }catch(e){}
+  }
+  const seen=new Set();
+  allReddit=results.sort((a,b)=>new Date(b.date)-new Date(a.date)).filter(i=>{const k=i.title.toLowerCase().slice(0,40);if(seen.has(k))return false;seen.add(k);return true;});
+  document.getElementById('stat-reddit').textContent=allReddit.length;
+  document.getElementById('reddit-updated').textContent=`↑ ${ts()}`;
+  renderReddit();
+  summariseReddit();
+}
+
+async function summariseReddit() {
+  // Generate 3-4 word summaries via Claude API, in batches of 8
+  const items = allReddit.filter(i => !i.summary);
+  if (!items.length) return;
+
+  const BATCH = 8;
+  for (let b = 0; b < items.length; b += BATCH) {
+    const batch = items.slice(b, b + BATCH);
+    const prompt = batch.map((item, idx) =>
+      `${idx + 1}. "${item.title}${item.snippet ? ' — ' + item.snippet.slice(0, 80) : ''}"`
+    ).join('\n');
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5-20251001',
+          max_tokens: 200,
+          messages: [{
+            role: 'user',
+            content: `For each Reddit post below, write a 3-4 word summary that captures the KEY signal (e.g. "price drop question", "side effects concern", "availability query", "positive experience", "dosage advice"). Return ONLY a JSON array of strings, one per post, no other text.\n\n${prompt}`
+          }]
+        })
+      });
+      const data = await res.json();
+      const raw = data.content?.[0]?.text || '[]';
+      const cleaned = raw.replace(/```json|```/g, '').trim();
+      const summaries = JSON.parse(cleaned);
+      batch.forEach((item, idx) => {
+        item.summary = summaries[idx] || '';
+      });
+      renderReddit();
+    } catch(e) {
+      batch.forEach(item => { item.summary = ''; });
+    }
+    await new Promise(r => setTimeout(r, 200));
+  }
+}
+
+function renderReddit(){
+  const panel=document.getElementById('reddit-panel');
+  const items=redditFilter==='all'?allReddit:allReddit.filter(i=>{const t=(i.title+' '+i.snippet).toLowerCase();return(CAT_KW[redditFilter]||[]).some(k=>t.includes(k));});
+  if(!items.length){panel.innerHTML=`<div class="empty-state">NO POSTS FOUND<br>Volume will spike post March 20.<br>Refresh daily.</div>`;return;}
+  panel.innerHTML=items.map(i=>`<a class="reddit-item" href="${i.url}" target="_blank" rel="noopener">
+    ${i.summary !== undefined
+      ? (i.summary ? `<span class="reddit-summary">${i.summary}</span>` : '')
+      : `<span class="reddit-summary loading">···</span>`
+    }
+    <div class="reddit-meta"><span class="subreddit-tag">${i.sub}</span><span class="reddit-score">▲${i.score} · ${i.comments}c · ${relTime(i.date)}</span></div>
+    <div class="reddit-title">${highlight(i.title)}</div>
+    ${i.snippet?`<div class="reddit-snippet">${i.snippet}</div>`:''}
+  </a>`).join('');
+}
+
+function filterReddit(f){ redditFilter=f; document.querySelectorAll('#reddit-filters .filter-chip').forEach(c=>c.classList.toggle('active',c.dataset.filter===f)); renderReddit(); }
+
+// SKU
+function loadSKUs(){
+  const post=new Date()>=PATENT_DATE;
+  const skus=SKU_WATCHLIST.map(s=>({...s,statusCode:s.innovator?'live':post?'check':'soon',statusLabel:s.innovator?'LISTED':post?'CHECK NOW':'SOON',isNew:post&&!s.innovator}));
+  window._skuData=skus;
+  document.getElementById('stat-skus').textContent=skus.length;
+  document.getElementById('stat-live').textContent=skus.filter(s=>s.isNew).length;
+  document.getElementById('sku-updated').textContent=`↑ ${ts()}`;
+  renderSKUs();
+}
+
+function renderSKUs(){
+  const panel=document.getElementById('sku-panel');
+  let items=window._skuData||[];
+  if(skuFilter==='new')items=items.filter(i=>i.isNew);
+  if(skuFilter==='check')items=items.filter(i=>i.statusCode==='check');
+  const post=new Date()>=PATENT_DATE;
+  const notice=post
+    ?`<div style="padding:10px 18px 0;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);letter-spacing:0.06em;">⚡ PATENT EXPIRED — CLICK PLATFORMS TO CHECK LIVE LISTINGS</div>`
+    :`<div style="padding:10px 18px 0;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:0.06em;">GENERICS LAUNCH IN ${Math.ceil((PATENT_DATE-new Date())/86400000)} DAYS — LINKS READY FOR DAY-1</div>`;
+  panel.innerHTML=notice+items.map(s=>`<div class="sku-item"><div class="sku-header"><div><div class="sku-name">${s.name}${s.isNew?' <span style="color:var(--green);font-family:\'IBM Plex Mono\',monospace;font-size:9px;">★ NEW</span>':''}</div><div class="sku-brand">${s.brand}</div></div><span class="sku-status status-${s.statusCode}">${s.statusLabel}</span></div><div class="sku-grid"><div class="sku-field"><span class="sku-field-label">MOLECULE</span><span class="sku-field-val">${s.mol}</span></div><div class="sku-field"><span class="sku-field-label">FORM</span><span class="sku-field-val">${s.form}</span></div></div><div class="sku-sources">${Object.entries(s.platforms).map(([n,u])=>`<a class="sku-platform" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</div></div>`).join('');
+}
+
+function filterSKU(f){ skuFilter=f; document.querySelectorAll('#sku-filters .filter-chip').forEach(c=>c.classList.toggle('active',c.dataset.filter===f)); renderSKUs(); }
+
+// ─── SIGNAL BAR (stopgap: derived from news + reddit data) ───────────────────
+// Each term gets: article count (news), mention count (reddit), bar sparkline
+// Called after fetchAllNews() and fetchReddit() complete.
+
+const SIGNAL_TERMS = [
+  { term:'semaglutide', aliases:['semaglutide'],                          color:'#c8f542', label:'SEMAGLUTIDE' },
+  { term:'ozempic',     aliases:['ozempic'],                              color:'#4d9fff', label:'OZEMPIC'     },
+  { term:'wegovy',      aliases:['wegovy'],                               color:'#ff9f4d', label:'WEGOVY'      },
+  { term:'generic',     aliases:['generic','generics','off-patent','loe'],color:'#b04dff', label:'GENERICS'    },
+  { term:'launch',      aliases:['launch','day 1','day one','launched'],  color:'#4dff9f', label:'LAUNCH BUZZ' },
+];
+
+function countMentions(items, aliases) {
+  return items.filter(i => {
+    const text = ((i.title||'') + ' ' + (i.snippet||i.selftext||'')).toLowerCase();
+    return aliases.some(a => text.includes(a));
+  }).length;
+}
+
+// Keeps rolling daily buckets for sparkline: last 7 days of reddit post dates
+function bucketByDay(items, aliases, days=7) {
+  const now = Date.now();
+  const buckets = Array(days).fill(0);
+  items.forEach(i => {
+    const text = ((i.title||'') + ' ' + (i.snippet||'')).toLowerCase();
+    if (!aliases.some(a => text.includes(a))) return;
+    const age = (now - new Date(i.date).getTime()) / 86400000;
+    const bucket = Math.min(Math.floor(age), days - 1);
+    if (bucket >= 0) buckets[days - 1 - bucket]++;
+  });
+  return buckets;
+}
+
+function buildSignalBar() {
+  const container = document.getElementById('trends-widgets');
+  container.innerHTML = '';
+
+  SIGNAL_TERMS.forEach(t => {
+    const id = 'sig-' + t.term;
+    const block = document.createElement('div');
+    block.className = 'trends-term-block';
+    block.innerHTML = `
+      <div class="trends-term-header">
+        <span class="trends-term-name" style="color:${t.color}">${t.label}</span>
+        <span id="${id}-src" style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--text-dim);letter-spacing:0.06em;opacity:0.5;">—</span>
+      </div>
+      <div class="trends-val-row">
+        <span class="trends-current-val" id="${id}-val" style="color:${t.color}">—</span>
+        <span class="trends-delta" id="${id}-delta" style="font-family:'IBM Plex Mono',monospace;font-size:9px;"></span>
+      </div>
+      <div class="trends-canvas-wrap"><canvas id="${id}-canvas"></canvas></div>`;
+    container.appendChild(block);
+  });
+}
+
+function updateSignalBar() {
+  SIGNAL_TERMS.forEach(t => {
+    const id = 'sig-' + t.term;
+    const valEl   = document.getElementById(`${id}-val`);
+    const deltaEl = document.getElementById(`${id}-delta`);
+    const srcEl   = document.getElementById(`${id}-src`);
+    const canvas  = document.getElementById(`${id}-canvas`);
+    if (!valEl) return;
+
+    const newsCount   = countMentions(allNews,   t.aliases);
+    const redditCount = countMentions(allReddit, t.aliases);
+    const total = newsCount + redditCount;
+
+    // Sparkline: 7-day Reddit post buckets (day-level granularity)
+    const buckets = bucketByDay(allReddit, t.aliases, 7);
+    // Pad with news signal on last bucket
+    buckets[buckets.length - 1] = Math.max(buckets[buckets.length - 1], Math.ceil(newsCount / 2));
+
+    valEl.textContent = total;
+
+    // Delta: compare last 2 days vs 2 days before
+    const recent = buckets.slice(-2).reduce((a,b)=>a+b,0);
+    const prior  = buckets.slice(-4,-2).reduce((a,b)=>a+b,0);
+    const delta  = recent - prior;
+    if (delta > 0)      { deltaEl.textContent = `+${delta} ↑`; deltaEl.style.color = '#4dff9f'; }
+    else if (delta < 0) { deltaEl.textContent = `${delta} ↓`; deltaEl.style.color = '#ff4d4d'; }
+    else                { deltaEl.textContent = '→ flat';      deltaEl.style.color = '#555';    }
+
+    srcEl.textContent = `${newsCount}n · ${redditCount}r`;
+
+    drawSignalSparkline(canvas, buckets, t.color);
+  });
+}
+
+function drawSignalSparkline(canvas, values, color) {
+  if (!canvas) return;
+  const W = canvas.parentElement.offsetWidth || 140;
+  const H = 36;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const pad = { t:3, b:3, l:2, r:2 };
+  const w = W - pad.l - pad.r;
+  const h = H - pad.t - pad.b;
+  const max = Math.max(...values, 1);
+
+  const pts = values.map((v, i) => ({
+    x: pad.l + (i / (values.length - 1)) * w,
+    y: pad.t + (1 - v / max) * h
+  }));
+
+  // Gradient fill
+  const grad = ctx.createLinearGradient(0, pad.t, 0, H);
+  grad.addColorStop(0, color + '44');
+  grad.addColorStop(1, color + '00');
+
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    const cx = (pts[i-1].x + pts[i].x) / 2;
+    ctx.bezierCurveTo(cx, pts[i-1].y, cx, pts[i].y, pts[i].x, pts[i].y);
+  }
+  ctx.lineTo(pts[pts.length-1].x, H);
+  ctx.lineTo(pts[0].x, H);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    const cx = (pts[i-1].x + pts[i].x) / 2;
+    ctx.bezierCurveTo(cx, pts[i-1].y, cx, pts[i].y, pts[i].x, pts[i].y);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // End dot
+  const last = pts[pts.length - 1];
+  ctx.beginPath();
+  ctx.arc(last.x, last.y, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+// TRENDING RSS
+async function fetchTrendingRSS(){
+  try{
+    const res=await fetch(rssProxy('https://trends.google.com/trends/trendingsearches/daily/rss?geo=IN'));
+    const data=await res.json();
+    const hits=(data.items||[]).filter(i=>isRelevant((i.title||'')+(i.description||'')));
+    if(hits.length){
+      document.getElementById('trending-banner-slot').innerHTML=`<div class="trending-banner"><span>⚡ TRENDING IN INDIA TODAY:</span>${hits.map(h=>`<span style="opacity:0.8">${h.title}</span>`).join('<span style="opacity:0.3"> · </span>')}</div>`;
+    }
+  }catch(e){}
+}
+
+// REFRESH
+async function refreshAll(){
+  const btn=document.getElementById('refresh-btn'); btn.classList.add('loading'); btn.textContent='↻ Loading...';
+  await Promise.all([fetchAllNews(),fetchReddit(),fetchTrendingRSS()]);
+  updateSignalBar();
+  loadSKUs();
+  btn.classList.remove('loading'); btn.textContent='↻ Refresh';
+}
+
+buildSignalBar();
+refreshAll();
+</script>
+</body>
+</html>
